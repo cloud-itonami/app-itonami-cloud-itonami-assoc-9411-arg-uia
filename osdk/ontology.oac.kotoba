@@ -1,0 +1,108 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-9411-arg-uia
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.uiaindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-9411-arg-uia")
+  (:iri-base "https://itonami.cloud/ns/uia-industry-rule-catalog#")
+
+  (class :uia-industry-rule-catalog/RegulatoryRule
+    (:extends [:kotoba/Resource])
+    (:implements [:uia-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uia-industry-rule-catalog/entityId)
+    (:required [:uia-industry-rule-catalog/entityId :uia-industry-rule-catalog/ruleCode :uia-industry-rule-catalog/ruleTitle :uia-industry-rule-catalog/ruleCategory :uia-industry-rule-catalog/effectiveDate :uia-industry-rule-catalog/revisionCount :uia-industry-rule-catalog/isActive])
+    (:invariant "A RegulatoryRuleSForm must have a non-empty ruleCode and an effectiveDate that is not in the future; isActive must be true if and only if ef")
+    (:meaning "S-form specification for a self-regulatory rule published by UIA"))
+
+  (class :uia-industry-rule-catalog/IndustryMember
+    (:extends [:kotoba/Resource])
+    (:implements [:uia-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uia-industry-rule-catalog/entityId)
+    (:required [:uia-industry-rule-catalog/entityId :uia-industry-rule-catalog/memberName :uia-industry-rule-catalog/cuieNumber :uia-industry-rule-catalog/membershipTier :uia-industry-rule-catalog/joinedDate :uia-industry-rule-catalog/annualRevenue :uia-industry-rule-catalog/isActive])
+    (:invariant "An IndustryMemberSForm must carry a valid cuieNumber matching the Argentine CUIT pattern (13 digits); membershipTier must be one of {pleno,")
+    (:meaning "S-form specification for an industrial entity holding UIA membership"))
+
+  (class :uia-industry-rule-catalog/ComplianceFact
+    (:extends [:kotoba/Resource])
+    (:implements [:uia-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uia-industry-rule-catalog/entityId)
+    (:required [:uia-industry-rule-catalog/entityId :uia-industry-rule-catalog/factDescription :uia-industry-rule-catalog/complianceStatus :uia-industry-rule-catalog/evidenceUrl :uia-industry-rule-catalog/recordedAt :uia-industry-rule-catalog/severityScore])
+    (:invariant "A ComplianceFactSForm must reference exactly one governingRule and one member; complianceStatus must be one of {compliant, non-compliant, un")
+    (:meaning "S-form specification for an auditable compliance event"))
+
+  (class :uia-industry-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:uia-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uia-industry-rule-catalog/entityId)
+    (:required [:uia-industry-rule-catalog/entityId :uia-industry-rule-catalog/entryHash :uia-industry-rule-catalog/actorId :uia-industry-rule-catalog/actionType :uia-industry-rule-catalog/occurredAt :uia-industry-rule-catalog/isVerified])
+    (:invariant "An AuditLedgerEntrySForm must have a unique entryHash; occurredAt must be monotonically non-decreasing within the ledger; isVerified must be")
+    (:meaning "S-form specification for an immutable audit trail entry"))
+
+  (class :uia-industry-rule-catalog/SectorClassification
+    (:extends [:kotoba/Resource])
+    (:implements [:uia-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :uia-industry-rule-catalog/entityId)
+    (:required [:uia-industry-rule-catalog/entityId :uia-industry-rule-catalog/isicCode :uia-industry-rule-catalog/sectorName :uia-industry-rule-catalog/parentSectorCode :uia-industry-rule-catalog/memberCount :uia-industry-rule-catalog/lastUpdated])
+    (:invariant "A SectorClassificationSForm must have an isicCode matching the pattern ^[0-9]{2,4}('.[0-9]{2})?$; memberCount must be >= 0; parentSectorCode")
+    (:meaning "S-form specification for an ISIC-based sector grouping"))
+
+  (relation :uia-industry-rule-catalog/memberSubjectToRule
+    (:from :uia-industry-rule-catalog/IndustryMember)
+    (:to :uia-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :uia-industry-rule-catalog/entityId))
+
+  (relation :uia-industry-rule-catalog/ruleHasComplianceFact
+    (:from :uia-industry-rule-catalog/RegulatoryRule)
+    (:to :uia-industry-rule-catalog/ComplianceFact)
+    (:foreign-key :uia-industry-rule-catalog/entityId))
+
+  (relation :uia-industry-rule-catalog/complianceFactRecordedInLedger
+    (:from :uia-industry-rule-catalog/ComplianceFact)
+    (:to :uia-industry-rule-catalog/AuditLedgerEntry)
+    (:foreign-key :uia-industry-rule-catalog/entityId))
+
+  (relation :uia-industry-rule-catalog/memberClassifiedInSector
+    (:from :uia-industry-rule-catalog/IndustryMember)
+    (:to :uia-industry-rule-catalog/SectorClassification)
+    (:foreign-key :uia-industry-rule-catalog/entityId))
+
+  (relation :uia-industry-rule-catalog/ruleClassifiedInSector
+    (:from :uia-industry-rule-catalog/RegulatoryRule)
+    (:to :uia-industry-rule-catalog/SectorClassification)
+    (:foreign-key :uia-industry-rule-catalog/entityId))
+
+  (action :uia-industry-rule-catalog/register-industry-member
+    (:target :uia-industry-rule-catalog/IndustryMember)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new industrial enterprise or trade association as a UIA member, assigning a membership tier and recording the join date."))
+
+  (action :uia-industry-rule-catalog/publish-regulatory-rule
+    (:target :uia-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new self-regulatory rule or code of conduct in the UIA catalog, setting the effective date and initial revision count."))
+
+  (action :uia-industry-rule-catalog/record-compliance-fact
+    (:target :uia-industry-rule-catalog/ComplianceFact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new compliance fact documenting a member's adherence or breach of a specific regulatory rule."))
+
+  (action :uia-industry-rule-catalog/append-audit-ledger-entry
+    (:target :uia-industry-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates an immutable, hash-chained entry in the audit ledger to ensure traceability of all compliance actions."))
+
+  (action :uia-industry-rule-catalog/update-sector-classification
+    (:target :uia-industry-rule-catalog/SectorClassification)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Updates or creates an ISIC-based sector classification record, refreshing the member count and last-updated timestamp."))
+
+)
